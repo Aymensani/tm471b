@@ -4,9 +4,10 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
+  const rawBase = process.env.VITE_BASE_PATH?.replace(/\/+$/, '/');
   return {
-    base: process.env.VITE_BASE_PATH || '/',
+    base: command === 'build' ? (rawBase || './') : '/',
     plugins: [
       react(),
       tailwindcss(),
