@@ -1,0 +1,8 @@
+{
+  "name": "ADDS — Authorized Device Detection System",
+  "description": "Interactive LAN security dashboard and companion web interface for active and passive ARP host authorization monitoring, MAC spoofing anomaly detection, O(1) whitelist management, and daily CSV auditing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
