@@ -1,7 +1,20 @@
 {
-  "name": "react-example",
+  "name": "adds-lan-security-dashboard",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Interactive LAN security dashboard and companion web interface for the Authorized Device Detection System (ADDS) with Active/Passive ARP monitoring, O(1) whitelist.json management, MAC spoofing anomaly detection, and daily CSV auditing.",
+  "license": "MIT",
+  "keywords": [
+    "lan-security",
+    "arp-scanner",
+    "mac-whitelist",
+    "mac-spoofing",
+    "network-monitoring",
+    "scapy-companion",
+    "react",
+    "typescript",
+    "tailwindcss"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",

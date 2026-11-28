@@ -1,0 +1,12 @@
+timestamp,ip_address,mac_address,hostname,status
+2026-11-28 08:15:00,192.168.1.1,50:c7:bf:1a:42:01,archer-ax55.lan,AUTHORIZED
+2026-11-28 08:15:00,192.168.1.2,c0:56:27:49:bc:12,linksys-re7000.lan,AUTHORIZED
+2026-11-28 08:15:00,192.168.1.10,a4:4c:c8:71:9b:14,thinkpad-x1.lan,AUTHORIZED
+2026-11-28 08:15:00,192.168.1.14,3c:22:fb:84:1e:29,iphone-15-pro.lan,AUTHORIZED
+2026-11-28 08:15:00,192.168.1.19,bc:14:85:9c:33:d2,galaxy-s24-guest.lan,UNAUTHORIZED
+2026-11-28 08:15:00,192.168.1.22,a8:23:fe:62:09:44,lg-webos-tv.lan,AUTHORIZED
+2026-11-28 08:15:00,192.168.1.25,3c:d9:2b:31:5a:88,hp-laserjet-m404.lan,AUTHORIZED
+2026-11-28 08:15:00,192.168.1.31,f0:18:98:4b:e7:61,ipad-air-unreg.lan,UNAUTHORIZED
+2026-11-28 08:15:00,192.168.1.38,f8:46:1c:d3:70:a5,ps5-lounge.lan,UNAUTHORIZED
+2026-11-28 08:15:00,192.168.1.44,18:b4:30:92:4d:76,nest-thermostat.lan,AUTHORIZED
+2026-11-28 08:15:00,192.168.1.48,f4:f5:d8:55:2c:90,nest-audio-kitchen.lan,AUTHORIZED

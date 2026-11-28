@@ -1,0 +1,42 @@
+[
+  {
+    "mac": "50:c7:bf:1a:42:01",
+    "name": "Main Wi-Fi Router",
+    "date_added": "2026-09-12"
+  },
+  {
+    "mac": "a4:4c:c8:71:9b:14",
+    "name": "Admin Workstation Laptop",
+    "date_added": "2026-09-12"
+  },
+  {
+    "mac": "3c:22:fb:84:1e:29",
+    "name": "Owner iPhone 15 Pro",
+    "date_added": "2026-09-15"
+  },
+  {
+    "mac": "a8:23:fe:62:09:44",
+    "name": "Living Room Smart TV",
+    "date_added": "2026-09-18"
+  },
+  {
+    "mac": "3c:d9:2b:31:5a:88",
+    "name": "Office LaserJet Printer",
+    "date_added": "2026-09-20"
+  },
+  {
+    "mac": "c0:56:27:49:bc:12",
+    "name": "Upstairs Wi-Fi Extender",
+    "date_added": "2026-10-02"
+  },
+  {
+    "mac": "18:b4:30:92:4d:76",
+    "name": "Hallway Smart Thermostat",
+    "date_added": "2026-10-14"
+  },
+  {
+    "mac": "f4:f5:d8:55:2c:90",
+    "name": "Kitchen Smart Speaker",
+    "date_added": "2026-10-21"
+  }
+]
