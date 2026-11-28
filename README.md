@@ -95,6 +95,17 @@ This repository includes `.github/workflows/deploy-pages.yml` and dynamic `VITE_
 3. Under **Build and deployment → Source**, select **GitHub Actions**.
 4. The workflow automatically builds and deploys the dashboard to `https://<your-username>.github.io/<your-repo-name>/`.
 
+> **Blank page?** If **Source** is set to *Deploy from a branch* with the root (`/`) folder, GitHub serves the raw source `index.html`, which browsers cannot run, so the page is empty. Use **GitHub Actions** as above.
+
+### GitHub Pages (No build — prebuilt `docs/` folder)
+
+The `docs/` folder holds a ready-built copy of the site that works under any repository name:
+
+1. Open **Settings → Pages**.
+2. Under **Source**, choose **Deploy from a branch**, then select `main` and the **`/docs`** folder, and save.
+
+After changing source code, refresh it with `npm run build && rm -rf docs && cp -r dist docs && touch docs/.nojekyll`.
+
 ### Vercel / Netlify / Cloudflare Pages
 
 - **Build command**: `npm run build`
