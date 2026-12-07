@@ -42,6 +42,7 @@ import {
   SPOOFED_MAC_POOL,
   STORAGE_KEYS,
 } from './data/initialTestbed';
+import { getZoneForIp, isSensitiveZone } from './data/securityZones';
 import {
   ActiveView,
   ActivityLogEntry,
@@ -286,6 +287,7 @@ export default function App() {
         mac: normalized,
         status: entry ? 'AUTHORIZED' : 'UNAUTHORIZED',
         whitelistName: entry ? entry.name : null,
+        zoneId: getZoneForIp(dev.ip).id,
       };
     });
   }, [devices, whitelistMap]);
@@ -439,23 +441,28 @@ export default function App() {
 
           // Log alerts for any newly detected unauthorized hosts
           if (unauthOnline.length > 0) {
-            const newAlertEntries: AlertEvent[] = unauthOnline.map((dev, idx) => ({
-              id: `alert-${Date.now()}-${idx}`,
-              timestamp: nowTs,
-              type: dev.isSpoofed ? 'MAC_SPOOFING' : 'UNAUTHORIZED_DEVICE',
-              severity: dev.isSpoofed ? 'CRITICAL' : 'WARNING',
-              ip: dev.ip,
-              mac: normalizeMac(dev.mac),
-              previousMac: dev.spoofedFromMac,
-              hostname: dev.hostname,
-              vendor: dev.vendor,
-              message: dev.isSpoofed
-                ? `ARP/IP binding mismatch on ${dev.ip}: expected ${dev.spoofedFromMac}, observed ${dev.mac}.`
-                : `Unrecognized MAC ${dev.mac} (${dev.vendor}) discovered at ${dev.ip}${
-                    reasonLabel ? ` during ${reasonLabel}` : ''
-                  }.`,
-              resolved: false,
-            }));
+            const newAlertEntries: AlertEvent[] = unauthOnline.map((dev, idx) => {
+              const zone = getZoneForIp(dev.ip);
+              const sensitive = isSensitiveZone(zone);
+              return {
+                id: `alert-${Date.now()}-${idx}`,
+                timestamp: nowTs,
+                type: dev.isSpoofed ? 'MAC_SPOOFING' : 'UNAUTHORIZED_DEVICE',
+                // Unknown hosts inside a Confidential/Restricted segment can reach sensitive data.
+                severity: dev.isSpoofed || sensitive ? 'CRITICAL' : 'WARNING',
+                ip: dev.ip,
+                mac: normalizeMac(dev.mac),
+                previousMac: dev.spoofedFromMac,
+                hostname: dev.hostname,
+                vendor: dev.vendor,
+                message: dev.isSpoofed
+                  ? `ARP/IP binding mismatch on ${dev.ip} (${zone.name} VLAN ${zone.vlanId}): expected ${dev.spoofedFromMac}, observed ${dev.mac}.`
+                  : `Unrecognized MAC ${dev.mac} (${dev.vendor}) discovered at ${dev.ip} in ${zone.name} VLAN ${zone.vlanId} [${zone.sensitivity}]${
+                      reasonLabel ? ` during ${reasonLabel}` : ''
+                    }.`,
+                resolved: false,
+              };
+            });
 
             setAlerts((prev) => [...newAlertEntries, ...prev].slice(0, 120));
             fireDualChannelAlert({
@@ -641,12 +648,16 @@ export default function App() {
       id: `alert-passive-${Date.now()}`,
       timestamp: nowTs,
       type: isAuth ? 'PASSIVE_DETECTION' : 'UNAUTHORIZED_DEVICE',
-      severity: isAuth ? 'INFO' : 'WARNING',
+      severity: isAuth
+        ? 'INFO'
+        : isSensitiveZone(getZoneForIp(newHost.ip))
+        ? 'CRITICAL'
+        : 'WARNING',
       ip: newHost.ip,
       mac: newHost.mac,
       hostname: newHost.hostname,
       vendor: newHost.vendor,
-      message: `Passive ARP sniffer caught new host ${newHost.hostname} (${newHost.mac}) joining at ${newHost.ip}.`,
+      message: `Passive ARP sniffer caught new host ${newHost.hostname} (${newHost.mac}) joining at ${newHost.ip} in ${getZoneForIp(newHost.ip).name} VLAN ${getZoneForIp(newHost.ip).vlanId}.`,
       resolved: isAuth,
     };
     setAlerts((prev) => [newAlert, ...prev].slice(0, 120));

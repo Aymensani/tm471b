@@ -19,6 +19,7 @@ export type DeviceType =
   | 'Smart Thermostat'
   | 'Smart Speaker'
   | 'Workstation'
+  | 'Server'
   | 'IoT Device'
   | 'Unknown';
 
@@ -48,6 +49,31 @@ export interface LanDevice {
 export interface ClassifiedDevice extends LanDevice {
   status: AuthStatus;
   whitelistName: string | null;
+  zoneId: ZoneId;
+}
+
+/** Data-classification levels used for sensitivity-based segmentation. */
+export type SensitivityLevel = 'PUBLIC' | 'INTERNAL' | 'CONFIDENTIAL' | 'RESTRICTED';
+
+/** Department / VLAN security zones. */
+export type ZoneId = 'core' | 'it' | 'hr' | 'finance' | 'exec' | 'guest';
+
+/** Classes of sensitive data, each owned by one zone. */
+export type DataDomainId = 'network' | 'it' | 'hr' | 'finance' | 'exec';
+
+export type AccessLevel = 'FULL' | 'READ' | 'NONE';
+
+export interface SecurityZone {
+  id: ZoneId;
+  name: string;
+  shortName: string;
+  vlanId: number;
+  /** Inclusive range of the last IPv4 octet belonging to this zone. */
+  hostRange: [number, number];
+  sensitivity: SensitivityLevel;
+  /** The data domain this zone owns (null = holds no internal data). */
+  dataDomain: DataDomainId | null;
+  description: string;
 }
 
 export interface ScanRunMetric {

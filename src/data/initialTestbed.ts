@@ -6,6 +6,7 @@ import {
   ScanRunMetric,
   WhitelistEntry,
 } from '../types/adds';
+import { getZoneForIp, isSensitiveZone } from './securityZones';
 import { formatDateOnly, formatTimestamp, resolveOuiVendor } from '../utils/ouiLookup';
 
 function minutesAgoTimestamp(minutesAgo: number): string {
@@ -20,50 +21,31 @@ function minutesAgoShortLabel(minutesAgo: number): string {
 }
 
 /**
- * Initial whitelist.json registry (8 authorized devices out of the 11-device home/SOHO testbed).
- * The remaining 3 devices open as UNAUTHORIZED per user selection.
+ * Initial whitelist.json registry: 14 authorized devices across the six
+ * department VLANs of the office testbed. The remaining 3 hosts open as
+ * UNAUTHORIZED (two of them inside sensitive HR / Finance segments).
  */
 export const INITIAL_WHITELIST: WhitelistEntry[] = [
-  {
-    mac: '50:c7:bf:1a:42:01',
-    name: 'Main Wi-Fi Router',
-    date_added: '2026-09-12',
-  },
-  {
-    mac: 'a4:4c:c8:71:9b:14',
-    name: 'Admin Workstation Laptop',
-    date_added: '2026-09-12',
-  },
-  {
-    mac: '3c:22:fb:84:1e:29',
-    name: 'Owner iPhone 15 Pro',
-    date_added: '2026-09-15',
-  },
-  {
-    mac: 'a8:23:fe:62:09:44',
-    name: 'Living Room Smart TV',
-    date_added: '2026-09-18',
-  },
-  {
-    mac: '3c:d9:2b:31:5a:88',
-    name: 'Office LaserJet Printer',
-    date_added: '2026-09-20',
-  },
-  {
-    mac: 'c0:56:27:49:bc:12',
-    name: 'Upstairs Wi-Fi Extender',
-    date_added: '2026-10-02',
-  },
-  {
-    mac: '18:b4:30:92:4d:76',
-    name: 'Hallway Smart Thermostat',
-    date_added: '2026-10-14',
-  },
-  {
-    mac: 'f4:f5:d8:55:2c:90',
-    name: 'Kitchen Smart Speaker',
-    date_added: '2026-10-21',
-  },
+  // Core Network (VLAN 1)
+  { mac: '50:c7:bf:1a:42:01', name: 'Core Router / Firewall', date_added: '2026-09-12' },
+  { mac: 'c0:56:27:49:bc:12', name: 'Office Wireless Access Point', date_added: '2026-09-12' },
+  // IT & Security (VLAN 10)
+  { mac: 'a4:4c:c8:71:9b:14', name: 'IT Admin Workstation', date_added: '2026-09-12' },
+  { mac: 'd4:3b:04:6e:21:a0', name: 'Domain Controller (AD)', date_added: '2026-09-12' },
+  // Human Resources (VLAN 20)
+  { mac: 'f8:63:3f:2a:7c:15', name: 'HR Manager Laptop', date_added: '2026-09-15' },
+  { mac: 'b4:b5:2f:4c:91:0e', name: 'HRIS Server (Employee PII)', date_added: '2026-09-15' },
+  { mac: '3c:22:fb:84:1e:29', name: 'HR Recruiter iPhone', date_added: '2026-09-15' },
+  // Finance (VLAN 30)
+  { mac: '3c:a9:f4:58:d2:31', name: 'Finance Accountant Workstation', date_added: '2026-09-18' },
+  { mac: '9c:8e:99:17:a4:62', name: 'ERP / Accounting Server', date_added: '2026-09-18' },
+  { mac: '3c:d9:2b:31:5a:88', name: 'Finance LaserJet Printer', date_added: '2026-09-20' },
+  // Executive Management (VLAN 40)
+  { mac: '7c:d1:c3:0a:55:e2', name: 'CEO MacBook Pro', date_added: '2026-10-02' },
+  { mac: 'a8:23:fe:62:09:44', name: 'Boardroom Display', date_added: '2026-10-02' },
+  // Guest & IoT (VLAN 99)
+  { mac: '18:b4:30:92:4d:76', name: 'Lobby Smart Thermostat', date_added: '2026-10-14' },
+  { mac: 'f4:f5:d8:55:2c:90', name: 'Staff Lounge Smart Speaker', date_added: '2026-10-21' },
 ];
 
 interface RawTestbedHost {
@@ -75,88 +57,39 @@ interface RawTestbedHost {
 }
 
 /**
- * 11-device realistic home/SOHO IPv4 LAN testbed (192.168.1.0/24):
- * Router, Laptop, 2 Smartphones, Smart TV, Printer, Wi-Fi Extender,
- * Tablet, Gaming Console, Smart Thermostat, Smart Speaker.
+ * 17-device office LAN testbed (192.168.1.0/24) segmented into department
+ * VLANs by data sensitivity (see data/securityZones.ts):
+ *   .1–.31    Core Network          (Internal)
+ *   .32–.63   IT & Security         (Restricted)
+ *   .64–.95   Human Resources       (Confidential)
+ *   .96–.127  Finance               (Restricted)
+ *   .128–.159 Executive Management  (Confidential)
+ *   .160–.254 Guest & IoT           (Public)
  */
 const RAW_TESTBED_HOSTS: RawTestbedHost[] = [
-  {
-    id: 'host-router',
-    ip: '192.168.1.1',
-    mac: '50:c7:bf:1a:42:01',
-    hostname: 'archer-ax55.lan',
-    deviceType: 'Router',
-  },
-  {
-    id: 'host-extender',
-    ip: '192.168.1.2',
-    mac: 'c0:56:27:49:bc:12',
-    hostname: 'linksys-re7000.lan',
-    deviceType: 'Wi-Fi Extender',
-  },
-  {
-    id: 'host-laptop',
-    ip: '192.168.1.10',
-    mac: 'a4:4c:c8:71:9b:14',
-    hostname: 'thinkpad-x1.lan',
-    deviceType: 'Laptop',
-  },
-  {
-    id: 'host-phone-1',
-    ip: '192.168.1.14',
-    mac: '3c:22:fb:84:1e:29',
-    hostname: 'iphone-15-pro.lan',
-    deviceType: 'Smartphone',
-  },
-  {
-    id: 'host-phone-2',
-    ip: '192.168.1.19',
-    mac: 'bc:14:85:9c:33:d2',
-    hostname: 'galaxy-s24-guest.lan',
-    deviceType: 'Smartphone',
-  },
-  {
-    id: 'host-tv',
-    ip: '192.168.1.22',
-    mac: 'a8:23:fe:62:09:44',
-    hostname: 'lg-webos-tv.lan',
-    deviceType: 'Smart TV',
-  },
-  {
-    id: 'host-printer',
-    ip: '192.168.1.25',
-    mac: '3c:d9:2b:31:5a:88',
-    hostname: 'hp-laserjet-m404.lan',
-    deviceType: 'Printer',
-  },
-  {
-    id: 'host-tablet',
-    ip: '192.168.1.31',
-    mac: 'f0:18:98:4b:e7:61',
-    hostname: 'ipad-air-unreg.lan',
-    deviceType: 'Tablet',
-  },
-  {
-    id: 'host-console',
-    ip: '192.168.1.38',
-    mac: 'f8:46:1c:d3:70:a5',
-    hostname: 'ps5-lounge.lan',
-    deviceType: 'Gaming Console',
-  },
-  {
-    id: 'host-thermostat',
-    ip: '192.168.1.44',
-    mac: '18:b4:30:92:4d:76',
-    hostname: 'nest-thermostat.lan',
-    deviceType: 'Smart Thermostat',
-  },
-  {
-    id: 'host-speaker',
-    ip: '192.168.1.48',
-    mac: 'f4:f5:d8:55:2c:90',
-    hostname: 'nest-audio-kitchen.lan',
-    deviceType: 'Smart Speaker',
-  },
+  // Core Network
+  { id: 'host-router', ip: '192.168.1.1', mac: '50:c7:bf:1a:42:01', hostname: 'core-fw-archer.corp.lan', deviceType: 'Router' },
+  { id: 'host-ap', ip: '192.168.1.2', mac: 'c0:56:27:49:bc:12', hostname: 'office-ap-re7000.corp.lan', deviceType: 'Wi-Fi Extender' },
+  // IT & Security
+  { id: 'host-it-admin', ip: '192.168.1.33', mac: 'a4:4c:c8:71:9b:14', hostname: 'it-admin-thinkpad.corp.lan', deviceType: 'Laptop' },
+  { id: 'host-dc', ip: '192.168.1.40', mac: 'd4:3b:04:6e:21:a0', hostname: 'dc01-ad.corp.lan', deviceType: 'Server' },
+  // Human Resources
+  { id: 'host-hr-laptop', ip: '192.168.1.66', mac: 'f8:63:3f:2a:7c:15', hostname: 'hr-laptop-01.corp.lan', deviceType: 'Laptop' },
+  { id: 'host-hris', ip: '192.168.1.70', mac: 'b4:b5:2f:4c:91:0e', hostname: 'hris-srv.corp.lan', deviceType: 'Server' },
+  { id: 'host-hr-phone', ip: '192.168.1.75', mac: '3c:22:fb:84:1e:29', hostname: 'iphone-hr-recruiter.corp.lan', deviceType: 'Smartphone' },
+  { id: 'host-hr-rogue-phone', ip: '192.168.1.88', mac: 'bc:14:85:9c:33:d2', hostname: 'galaxy-s24-guest.lan', deviceType: 'Smartphone' },
+  // Finance
+  { id: 'host-fin-ws', ip: '192.168.1.98', mac: '3c:a9:f4:58:d2:31', hostname: 'finance-ws-01.corp.lan', deviceType: 'Workstation' },
+  { id: 'host-erp', ip: '192.168.1.100', mac: '9c:8e:99:17:a4:62', hostname: 'erp-finance-srv.corp.lan', deviceType: 'Server' },
+  { id: 'host-fin-printer', ip: '192.168.1.110', mac: '3c:d9:2b:31:5a:88', hostname: 'hp-laserjet-fin.corp.lan', deviceType: 'Printer' },
+  { id: 'host-fin-rogue-tablet', ip: '192.168.1.115', mac: 'f0:18:98:4b:e7:61', hostname: 'ipad-air-unreg.lan', deviceType: 'Tablet' },
+  // Executive Management
+  { id: 'host-ceo-laptop', ip: '192.168.1.130', mac: '7c:d1:c3:0a:55:e2', hostname: 'ceo-macbook.corp.lan', deviceType: 'Laptop' },
+  { id: 'host-boardroom-tv', ip: '192.168.1.140', mac: 'a8:23:fe:62:09:44', hostname: 'boardroom-tv.corp.lan', deviceType: 'Smart TV' },
+  // Guest & IoT
+  { id: 'host-thermostat', ip: '192.168.1.170', mac: '18:b4:30:92:4d:76', hostname: 'nest-thermostat.lan', deviceType: 'Smart Thermostat' },
+  { id: 'host-speaker', ip: '192.168.1.175', mac: 'f4:f5:d8:55:2c:90', hostname: 'nest-audio-lounge.lan', deviceType: 'Smart Speaker' },
+  { id: 'host-console', ip: '192.168.1.190', mac: 'f8:46:1c:d3:70:a5', hostname: 'ps5-lounge.lan', deviceType: 'Gaming Console' },
 ];
 
 export function createInitialLanDevices(): LanDevice[] {
@@ -181,7 +114,7 @@ export function createInitialScanHistory(): ScanRunMetric[] {
   // 6 historical scans averaging exactly 14.3s (matching project benchmark < 30s target)
   const durations = [14.1, 13.8, 15.2, 14.6, 13.9, 14.2];
   const unauthorizedCounts = [1, 2, 2, 2, 3, 3];
-  const authorizedCounts = [8, 8, 7, 8, 8, 8];
+  const authorizedCounts = [14, 14, 13, 14, 14, 14];
 
   return durations.map((dur, idx) => {
     const minsAgo = (durations.length - 1 - idx) * 5;
@@ -226,12 +159,12 @@ export function createInitialAlertHistory(
       id: `alert-init-${idx + 1}`,
       timestamp: ts,
       type: 'UNAUTHORIZED_DEVICE',
-      severity: 'WARNING',
+      severity: isSensitiveZone(getZoneForIp(d.ip)) ? 'CRITICAL' : 'WARNING',
       ip: d.ip,
       mac: d.mac,
       hostname: d.hostname,
       vendor: d.vendor,
-      message: `Unrecognized MAC ${d.mac} (${d.vendor}) detected at ${d.ip} during baseline ARP sweep.`,
+      message: `Unrecognized MAC ${d.mac} (${d.vendor}) detected at ${d.ip} in ${getZoneForIp(d.ip).name} VLAN ${getZoneForIp(d.ip).vlanId} [${getZoneForIp(d.ip).sensitivity}] during baseline ARP sweep.`,
       resolved: false,
     }));
 }
@@ -245,13 +178,13 @@ export interface IntruderTemplate {
 
 export const SIMULATED_INTRUDER_POOL: IntruderTemplate[] = [
   {
-    ipOctet: 177,
+    ipOctet: 105,
     mac: '00:c0:ca:9f:41:b8',
     hostname: 'kali-wlan0.local',
     deviceType: 'Laptop',
   },
   {
-    ipOctet: 184,
+    ipOctet: 84,
     mac: 'b8:27:eb:6c:2a:f1',
     hostname: 'raspberrypi-probe.lan',
     deviceType: 'IoT Device',
@@ -263,7 +196,7 @@ export const SIMULATED_INTRUDER_POOL: IntruderTemplate[] = [
     deviceType: 'IoT Device',
   },
   {
-    ipOctet: 206,
+    ipOctet: 45,
     mac: '00:e0:4c:77:8e:3a',
     hostname: 'unknown-usb-nic.lan',
     deviceType: 'Workstation',
@@ -275,7 +208,7 @@ export const SIMULATED_INTRUDER_POOL: IntruderTemplate[] = [
     deviceType: 'Smartphone',
   },
   {
-    ipOctet: 229,
+    ipOctet: 145,
     mac: 'de:ad:be:44:91:c3',
     hostname: 'anon-randomized.lan',
     deviceType: 'Unknown',
@@ -284,19 +217,19 @@ export const SIMULATED_INTRUDER_POOL: IntruderTemplate[] = [
 
 export const PASSIVE_JOIN_POOL: IntruderTemplate[] = [
   {
-    ipOctet: 64,
+    ipOctet: 92,
     mac: 'dc:a6:32:19:4e:a0',
     hostname: 'pi-home-bridge.lan',
     deviceType: 'IoT Device',
   },
   {
-    ipOctet: 72,
+    ipOctet: 200,
     mac: '44:65:0d:38:fa:11',
     hostname: 'echo-dot-bedroom.lan',
     deviceType: 'Smart Speaker',
   },
   {
-    ipOctet: 89,
+    ipOctet: 120,
     mac: 'd0:67:e5:a3:14:6b',
     hostname: 'dell-latitude-vis.lan',
     deviceType: 'Laptop',
@@ -311,10 +244,10 @@ export const SPOOFED_MAC_POOL: string[] = [
 ];
 
 export const STORAGE_KEYS = {
-  whitelist: 'adds_whitelist_v1',
+  whitelist: 'adds_whitelist_v2',
   config: 'adds_scan_config_v1',
   alertPrefs: 'adds_alert_prefs_v1',
-  logs: 'adds_activity_logs_v1',
+  logs: 'adds_activity_logs_v2',
 };
 
 export function inferDeviceTypeFromHostname(hostname: string, vendor: string): DeviceType {
@@ -328,6 +261,7 @@ export function inferDeviceTypeFromHostname(hostname: string, vendor: string): D
   if (lower.includes('ps5') || lower.includes('xbox') || lower.includes('playstation') || lower.includes('nintendo')) return 'Gaming Console';
   if (lower.includes('thermostat') || lower.includes('ecobee')) return 'Smart Thermostat';
   if (lower.includes('speaker') || lower.includes('echo') || lower.includes('audio')) return 'Smart Speaker';
+  if (lower.includes('srv') || lower.includes('server') || lower.includes('dc01')) return 'Server';
   if (lower.includes('thinkpad') || lower.includes('macbook') || lower.includes('laptop') || lower.includes('latitude')) return 'Laptop';
   if (lower.includes('raspberry') || lower.includes('esp32') || lower.includes('iot')) return 'IoT Device';
   return 'Unknown';
